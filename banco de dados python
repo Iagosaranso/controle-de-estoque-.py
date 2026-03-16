@@ -1,0 +1,28 @@
+import sqlite3
+
+# --- CONEXÃO COM O BANCO ---
+con = sqlite3.connect("estoque.db")
+cur = con.cursor()
+
+# --- TABELA DE USUÁRIOS ---
+cur.execute("""
+CREATE TABLE IF NOT EXISTS usuarios (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    usuario TEXT UNIQUE NOT NULL,
+    senha TEXT NOT NULL,
+    perfil TEXT NOT NULL
+)
+""")
+
+# --- TABELA DE PRODUTOS ---
+cur.execute("""
+CREATE TABLE IF NOT EXISTS produtos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    nome TEXT UNIQUE NOT NULL,
+    quantidade INTEGER NOT NULL,
+    minimo INTEGER NOT NULL
+)
+""")
+
+# --- SALVAR ALTERAÇÕES ---
+con.commit()
