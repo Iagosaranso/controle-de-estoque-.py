@@ -1,0 +1,136 @@
+import sqlite3
+import database
+# --- FUNÇÕES ---
+def cadastrar_usuario():
+    print("\n--- CADASTRO DE USUÁRIO ---")
+    usuario = input("Nome do usuário: ").strip()
+    senha = input("Senha: ").strip()
+    perfil = input("Perfil (admin/usuario): ").lower().strip()
+    if perfil not in ["admin", "usuario"]:
+        print("Perfil inválido! Use 'admin' ou 'usuario'.")
+        return
+    try:
+        database.cur.execute("INSERT INTO usuarios (usuario, senha, perfil) VALUES (?, ?, ?)",
+                    (usuario, senha, perfil))
+        database.con.commit()
+        print(f"Usuário '{usuario}' cadastrado com sucesso!")
+    except sqlite3.IntegrityError:
+        print("Usuário já existe!")
+
+def adicionar_produto():
+    nome = input("Produto: ").strip()
+    try:
+        qtd = int(input("Quantidade inicial: "))
+        minimo = int(input("Estoque mínimo: "))
+    except ValueError:
+        print("Digite números válidos!")
+        return
+    try:
+        database.cur.execute("INSERT INTO produtos (nome, quantidade, minimo) VALUES (?, ?, ?)",
+                    (nome, qtd, minimo))
+        database.con.commit()
+        print("Produto cadastrado!")
+    except sqlite3.IntegrityError:
+        print("Produto já existe!")
+
+def listar_produtos():
+    database.cur.execute("SELECT nome, quantidade, minimo FROM produtos")
+    produtos = database.cur.fetchall()
+    if not produtos:
+        print("Nenhum produto cadastrado.")
+        return
+    print("\n--- PRODUTOS ---")
+    for p in produtos:
+        alerta = " - ATENÇÃO: estoque abaixo do mínimo!" if p[1] < p[2] else ""
+        print(f"{p[0]} | Quantidade: {p[1]} | Mínimo: {p[2]}{alerta}")
+
+def entrada_produto():
+    nome = input("Produto para entrada: ").strip()
+    try:
+        qtd = int(input("Quantidade: "))
+    except ValueError:
+        print("Digite um número válido!")
+        return
+    database.cur.execute("SELECT quantidade FROM produtos WHERE nome=?", (nome,))
+    resultado = database.cur.fetchone()
+    if resultado:
+        nova_qtd = resultado[0] + qtd
+        database.cur.execute("UPDATE produtos SET quantidade=? WHERE nome=?", (nova_qtd, nome))
+        database.con.commit()
+        print("Entrada registrada!")
+    else:
+        print("Produto não encontrado.")
+
+def saida_produto():
+    nome = input("Produto para saída: ").strip()
+    try:
+        qtd = int(input("Quantidade: "))
+    except ValueError:
+        print("Digite um número válido!")
+        return
+    database.cur.execute("SELECT quantidade FROM produtos WHERE nome=?", (nome,))
+    resultado = database.cur.fetchone()
+    if resultado:
+        if qtd > resultado[0]:
+            print("Estoque insuficiente!")
+        else:
+            nova_qtd = resultado[0] - qtd
+            database.cur.execute("UPDATE produtos SET quantidade=? WHERE nome=?", (nova_qtd, nome))
+            database.con.commit()
+            print("Saída registrada!")
+    else:
+        print("Produto não encontrado.")
+
+def deletar_produto(perfil):
+    if perfil != "admin":
+        print("Apenas admin pode deletar produtos!")
+        return
+    nome = input("Produto para deletar: ").strip()
+    database.cur.execute("DELETE FROM produtos WHERE nome=?", (nome,))
+    database.con.commit()
+    print("Produto removido (se existia).")
+
+def menu(usuario, perfil):
+    while True:
+        print("\n--- MENU ---")
+        print("1- Adicionar produto")
+        print("2- Listar produtos")
+        print("3- Entrada de estoque")
+        print("4- Saida de estoque")
+        print("5- Deletar produto")
+        print("6- Cadastrar usuario")
+        print("0- Sair")
+        opcao = input("Escolha: ").strip()
+        if opcao == "1":
+            adicionar_produto()
+        elif opcao == "2":
+            listar_produtos()
+        elif opcao == "3":
+            entrada_produto()
+        elif opcao == "4":
+            saida_produto()
+        elif opcao == "5":
+            deletar_produto(perfil)
+        elif opcao == "6":
+            if perfil != "admin":
+                print("Apenas admin pode cadastrar usuários!")
+            else:
+                cadastrar_usuario()
+        elif opcao == "0":
+            print("Saindo...")
+            break
+        else:
+            print("Opção inválida!")
+
+# --- EXECUÇÃO ---
+if __name__ == "__main__":
+    print("Bem-vindo ao sistema de estoque!")
+
+    # Verifica se já existe usuário, apenas para informar
+    database.cur.execute("SELECT COUNT(*) FROM usuarios")
+    total = database.cur.fetchone()[0]
+    if total == 0:
+        print("Nenhum usuário encontrado. Você pode criar usuários se quiser.")
+    
+    # Abre o menu direto, assumindo perfil admin
+    menu("admin", "admin")
